@@ -1,8 +1,17 @@
 <?php
 
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Auth\AuthenticationException;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Throwable;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -11,9 +20,99 @@ return Application::configure(basePath: dirname(__DIR__))
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
     )
-    ->withMiddleware(function (Middleware $middleware) {
+    ->withMiddleware(function (Middleware $middleware): void {
         //
     })
-    ->withExceptions(function (Exceptions $exceptions) {
-        //
-    })->create();
+    ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->shouldRenderJsonWhen(function (Request $request, Throwable $exception): bool {
+            return $request->is('api/*') || $request->expectsJson();
+        });
+
+        $exceptions->render(function (ValidationException $exception, Request $request) {
+            if (!$request->is('api/*')) {
+                return null;
+            }
+
+            return response()->json([
+                'success' => false,
+                'message' => 'The given data was invalid.',
+                'errors' => $exception->errors(),
+            ], Response::HTTP_UNPROCESSABLE_ENTITY);
+        });
+
+        $exceptions->render(function (AuthenticationException $exception, Request $request) {
+            if (!$request->is('api/*')) {
+                return null;
+            }
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Unauthenticated.',
+            ], Response::HTTP_UNAUTHORIZED);
+        });
+
+        $exceptions->render(function (AuthorizationException $exception, Request $request) {
+            if (!$request->is('api/*')) {
+                return null;
+            }
+
+            return response()->json([
+                'success' => false,
+                'message' => 'You are not authorized to perform this action.',
+            ], Response::HTTP_FORBIDDEN);
+        });
+
+        $exceptions->render(function (ModelNotFoundException $exception, Request $request) {
+            if (!$request->is('api/*')) {
+                return null;
+            }
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Resource not found.',
+            ], Response::HTTP_NOT_FOUND);
+        });
+
+        $exceptions->render(function (NotFoundHttpException $exception, Request $request) {
+            if (!$request->is('api/*')) {
+                return null;
+            }
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Endpoint not found.',
+            ], Response::HTTP_NOT_FOUND);
+        });
+
+        $exceptions->render(function (HttpExceptionInterface $exception, Request $request) {
+            if (!$request->is('api/*')) {
+                return null;
+            }
+
+            $statusCode = $exception->getStatusCode();
+
+            $message = match ($statusCode) {
+                Response::HTTP_METHOD_NOT_ALLOWED => 'Method not allowed.',
+                Response::HTTP_TOO_MANY_REQUESTS => 'Too many requests. Please try again later.',
+                Response::HTTP_UNSUPPORTED_MEDIA_TYPE => 'Unsupported media type.',
+                default => Response::$statusTexts[$statusCode] ?? 'Request failed.',
+            };
+
+            return response()->json([
+                'success' => false,
+                'message' => $message,
+            ], $statusCode, $exception->getHeaders());
+        });
+
+        $exceptions->render(function (Throwable $exception, Request $request) {
+            if (!$request->is('api/*')) {
+                return null;
+            }
+
+            return response()->json([
+                'success' => false,
+                'message' => 'An unexpected error occurred.',
+            ], Response::HTTP_INTERNAL_SERVER_ERROR);
+        });
+    })
+    ->create();
