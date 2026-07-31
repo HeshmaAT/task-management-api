@@ -11,12 +11,15 @@ class ProjectQueryService
     public function paginateForUser(User $user, int $perPage = 15): LengthAwarePaginator
     {
         return $user->projects()
+            ->withCount('tasks')
             ->latest()
             ->paginate($perPage);
     }
 
     public function findForUser(User $user, int $projectId): Project
     {
-        return $user->projects()->findOrFail($projectId);
+        return $user->projects()
+            ->withCount('tasks')
+            ->findOrFail($projectId);
     }
 }
