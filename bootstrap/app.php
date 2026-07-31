@@ -33,10 +33,13 @@ return Application::configure(basePath: dirname(__DIR__))
                 return null;
             }
 
+            $errors = $exception->errors();
+            $firstError = collect($errors)->flatten()->first();
+
             return response()->json([
                 'success' => false,
-                'message' => 'The given data was invalid.',
-                'errors' => $exception->errors(),
+                'message' => $firstError ?? 'The given data was invalid.',
+                'errors' => $errors,
             ], Response::HTTP_UNPROCESSABLE_ENTITY);
         });
 
