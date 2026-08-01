@@ -19,6 +19,7 @@ class ProjectQueryService
 
     public function findForUser(User $user, int $projectId): Project
     {
+        /** @var Project */
         return $user->projects()
             ->withCount('tasks')
             ->findOrFail($projectId);
