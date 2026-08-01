@@ -8,32 +8,26 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 
 class TaskQueryService
 {
+    public function __construct(
+        private readonly ApplyTaskFiltersService $applyTaskFiltersService
+    ) {
+    }
+
     public function paginateForProject(Project $project, array $filters): LengthAwarePaginator
     {
-        $query = $project->tasks()
-            ->latest();
-
-        if (!empty($filters['status'])) {
-            $query->where('status', $filters['status']);
-        }
-
-        if (!empty($filters['priority'])) {
-            $query->where('priority', $filters['priority']);
-        }
-
-        if (!empty($filters['search'])) {
-            $query->where('title', 'like', '%'.$filters['search'].'%');
-        }
-
-        $perPage = $filters['per_page'] ?? 15;
+        $query = $this->applyTaskFiltersService->handle(
+            query: $project->tasks()->latest(),
+            filters: $filters
+        );
 
         return $query
-            ->paginate($perPage)
+            ->paginate($filters['per_page'] ?? 15)
             ->appends($filters);
     }
 
     public function findForProject(Project $project, int $taskId): Task
     {
+        /** @var Task */
         return $project->tasks()->findOrFail($taskId);
     }
 }
