@@ -36,6 +36,7 @@ class ProjectController extends Controller
 
         $projects = $this->projectQueryService->paginateForUser(
             user: $request->user(),
+            status: $request->get('status'),
             perPage: $request->integer('per_page', 15)
         );
 

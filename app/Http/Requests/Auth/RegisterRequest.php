@@ -2,25 +2,30 @@
 
 namespace App\Http\Requests\Auth;
 
-use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rules\Password;
 use App\Rules\ValidPhoneNumber;
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password;
+
 class RegisterRequest extends FormRequest
 {
-    public function authorize(): bool
+    protected function prepareForValidation(): void
     {
-        return true;
+        $this->merge([
+            'name' => is_string($this->name) ? trim($this->name) : $this->name,
+            'email' => is_string($this->email) ? Str::lower(trim($this->email)) : $this->email,
+            'phone' => is_string($this->phone) ? trim($this->phone) : $this->phone,
+        ]);
     }
 
     public function rules(): array
     {
         return [
-            'name' => ['required', 'string', 'min:2', 'max:255'],
-            'email' => ['required', 'string', 'email', 'max:255',Rule::unique('users', 'email')->whereNull('deleted_at')],
-            'phone' => ['required', 'string', 'max:32', new ValidPhoneNumber(), Rule::exists('users', 'phone')->where(fn ($query) => $query->whereNull('deleted_at')->where('type', 'user'))],
-
-            'password' => ['required', 'confirmed', Password::min(8)],
+            'name' => ['bail', 'required', 'string', 'min:2', 'max:255'],
+            'email' => ['bail', 'required', 'string', 'email', 'max:255', Rule::unique('users', 'email')],
+            'phone' => ['bail', 'required', 'string', 'max:32', new ValidPhoneNumber(), Rule::unique('users', 'phone')],
+            'password' => ['bail', 'required', 'string', 'confirmed', Password::min(8)],
         ];
     }
 }

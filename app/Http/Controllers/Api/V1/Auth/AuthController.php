@@ -46,7 +46,6 @@ class AuthController extends Controller
         return $this->successResponse(
             data: [
                 'user' => new UserResource($result['user']),
-                'token_type' => 'Bearer',
                 'token' => $result['token'],
             ],
             message: 'Logged in successfully.'

@@ -8,10 +8,11 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 
 class ProjectQueryService
 {
-    public function paginateForUser(User $user, int $perPage = 15): LengthAwarePaginator
+    public function paginateForUser(User $user, int $perPage = 15, ?string $status = null): LengthAwarePaginator
     {
         return $user->projects()
             ->withCount('tasks')
+            ->when($status, fn ($query) => $query->where('status', $status))
             ->latest()
             ->paginate($perPage);
     }
