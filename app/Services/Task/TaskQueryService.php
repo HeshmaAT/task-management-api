@@ -15,8 +15,12 @@ class TaskQueryService
 
     public function paginateForProject(Project $project, array $filters): LengthAwarePaginator
     {
+        $query = Task::query()
+            ->whereBelongsTo($project)
+            ->latest();
+
         $query = $this->applyTaskFiltersService->handle(
-            query: $project->tasks()->latest(),
+            query: $query,
             filters: $filters
         );
 
@@ -27,7 +31,8 @@ class TaskQueryService
 
     public function findForProject(Project $project, int $taskId): Task
     {
-        /** @var Task */
-        return $project->tasks()->findOrFail($taskId);
+        return Task::query()
+            ->whereBelongsTo($project)
+            ->findOrFail($taskId);
     }
 }
